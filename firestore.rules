@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helper Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && (
+          request.auth.token.email_verified == true
+          || (request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 7)
+        );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDepartmentId(dept) {
+      return dept is string
+        && dept.size() >= 2
+        && dept.size() <= 20
+        && dept.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSemester(sem) {
+      return sem is int && sem >= 1 && sem <= 8;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string
+        && (cat == 'assignment' || cat == 'record' || cat == 'observation' || cat == 'seminar' || cat == 'notes');
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'phoneNumber', 'defaultDepartment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phoneNumber', 'defaultDepartment', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && data.phoneNumber is string
+        && data.phoneNumber.size() >= 7
+        && data.phoneNumber.size() <= 20
+        && data.phoneNumber.matches('^\\+?[0-9\\-\\s]{7,20}$')
+        && isValidDepartmentId(data.defaultDepartment)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['departmentId', 'semester', 'name', 'code', 'seminarName', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['departmentId', 'semester', 'name', 'code', 'seminarName', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidDepartmentId(data.departmentId)
+        && isValidSemester(data.semester)
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 120
+        && data.code is string
+        && data.code.size() <= 24
+        && data.seminarName is string
+        && data.seminarName.size() <= 120
+        && isValidId(data.createdByUid)
+        && data.createdByUid == request.auth.uid
+        && data.createdByName is string
+        && data.createdByName.size() >= 1
+        && data.createdByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll([
+          'departmentId', 'semester', 'subjectId', 'subjectName', 'seminarName',
+          'category', 'assignmentNumber', 'title', 'description',
+          'fileId', 'fileName', 'mimeType', 'fileSizeBytes',
+          'uploadedByUid', 'uploadedByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'departmentId', 'semester', 'subjectId', 'subjectName', 'seminarName',
+          'category', 'assignmentNumber', 'title', 'description',
+          'fileId', 'fileName', 'mimeType', 'fileSizeBytes',
+          'uploadedByUid', 'uploadedByName', 'createdAt'
+        ])
+        && isValidDepartmentId(data.departmentId)
+        && isValidSemester(data.semester)
+        && isValidId(data.subjectId)
+        && data.subjectName is string
+        && data.subjectName.size() >= 2
+        && data.subjectName.size() <= 120
+        && data.seminarName is string
+        && data.seminarName.size() <= 120
+        && isValidCategory(data.category)
+        && data.assignmentNumber is int
+        && data.assignmentNumber >= 0
+        && data.assignmentNumber <= 99
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 500
+        && data.fileId is string
+        && data.fileId.size() >= 8
+        && data.fileId.size() <= 128
+        && data.fileId.matches('^[a-zA-Z0-9_\\-\\.]+$')
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 200
+        && data.mimeType is string
+        && data.mimeType.size() >= 3
+        && data.mimeType.size() <= 120
+        && data.fileSizeBytes is int
+        && data.fileSizeBytes >= 1
+        && data.fileSizeBytes <= 103809024
+        && isValidId(data.uploadedByUid)
+        && data.uploadedByUid == request.auth.uid
+        && data.uploadedByName is string
+        && data.uploadedByName.size() >= 1
+        && data.uploadedByName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // /users/{userId} — Strict PII Isolation (Owner-Only)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phoneNumber', 'defaultDepartment', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /subjects/{subjectId} — Public Academic Directory
+    // ---------------------------------------------------------
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId);
+
+      allow list: if request.query.limit is int
+        && request.query.limit >= 1
+        && request.query.limit <= 250;
+
+      allow create: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && existing().createdByUid == request.auth.uid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().departmentId == existing().departmentId
+        && incoming().semester == existing().semester
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'seminarName', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(subjectId)
+        && existing().createdByUid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // /materials/{materialId} — Public Study Materials Repository
+    // ---------------------------------------------------------
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId);
+
+      allow list: if request.query.limit is int
+        && request.query.limit >= 1
+        && request.query.limit <= 250;
+
+      allow create: if isVerifiedUser()
+        && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId))
+        && get(/databases/$(database)/documents/subjects/$(incoming().subjectId)).data.departmentId == incoming().departmentId
+        && get(/databases/$(database)/documents/subjects/$(incoming().subjectId)).data.semester == incoming().semester;
+
+      allow update: if isVerifiedUser()
+        && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && existing().uploadedByUid == request.auth.uid
+        && incoming().uploadedByUid == existing().uploadedByUid
+        && incoming().departmentId == existing().departmentId
+        && incoming().semester == existing().semester
+        && incoming().subjectId == existing().subjectId
+        && incoming().fileId == existing().fileId
+        && incoming().fileName == existing().fileName
+        && incoming().mimeType == existing().mimeType
+        && incoming().fileSizeBytes == existing().fileSizeBytes
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'seminarName', 'category', 'assignmentNumber']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(materialId)
+        && existing().uploadedByUid == request.auth.uid;
+    }
+  }
+}

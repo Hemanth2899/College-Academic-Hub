@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Student User Profile",
+      "description": "Private student profile storing linked college phone number, email, and preferred department.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user ID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student display name shown on uploaded study materials."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Student email address (private PII)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^\\+?[0-9\\-\\s]{7,20}$",
+          "description": "Student college contact phone number (private PII)."
+        },
+        "defaultDepartment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Student's home department identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "phoneNumber",
+        "defaultDepartment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Subject": {
+      "title": "Academic Subject",
+      "description": "College subject organized under a specific department and semester (1 to 8), optionally linked to a seminar track.",
+      "type": "object",
+      "properties": {
+        "departmentId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Department identifier (e.g., cse, ece, eee, mech, civil, it, aids, mba)."
+        },
+        "semester": {
+          "type": "integer",
+          "description": "Semester number from 1 to 8."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Official subject name."
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Optional subject code (e.g., CS401)."
+        },
+        "seminarName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional seminar or course track associated with this subject."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the student who added this subject."
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the student who added this subject."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the subject was last updated."
+        }
+      },
+      "required": [
+        "departmentId",
+        "semester",
+        "name",
+        "code",
+        "seminarName",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Material": {
+      "title": "Shared Study Material",
+      "description": "Uploaded assignment, lab record, observation sheet, seminar deck, or study notes linked to a subject.",
+      "type": "object",
+      "properties": {
+        "departmentId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Department identifier matching the parent subject."
+        },
+        "semester": {
+          "type": "integer",
+          "description": "Semester number (1 to 8) matching the parent subject."
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent subject document ID."
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Denormalized subject name for quick search and recent feed display."
+        },
+        "seminarName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional seminar or lab track label for this file."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["assignment", "record", "observation", "seminar", "notes"],
+          "description": "Academic material category."
+        },
+        "assignmentNumber": {
+          "type": "integer",
+          "description": "Optional sequential number (1-99) for assignments, records, or observations; 0 if unnumbered."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Clear title of the uploaded document."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional short description or instructions for classmates."
+        },
+        "fileId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-\\.]+$",
+          "description": "Server-generated unique file identifier in the file vault."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Sanitized original file name."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Validated MIME type of the uploaded file."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes, strictly between 1 byte and 99 MB (103809024 bytes)."
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the uploading student."
+        },
+        "uploadedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the uploading student."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the material was shared."
+        }
+      },
+      "required": [
+        "departmentId",
+        "semester",
+        "subjectId",
+        "subjectName",
+        "seminarName",
+        "category",
+        "assignmentNumber",
+        "title",
+        "description",
+        "fileId",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "uploadedByUid",
+        "uploadedByName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents strictly accessible only by the authenticated owner."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Publicly readable college subjects organized by department and semester (1-8); writable only by verified authenticated students."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Publicly readable shared assignments, lab records, observations, seminars, and notes; writable only by verified authenticated uploaders."
+    }
+  }
+}

@@ -5,7 +5,9 @@
 </p>CampusVault is a college academic resource-sharing platform designed to help students access, upload, organize, and share academic materials in one place.
 
 It provides a centralized space for students to manage and explore study materials, assignments, lab records, observations, and seminar resources organized by department and semester.
+
 live 🔗:https://campusvault-9.ai.studio/
+
 ✨ Features
 
 - 📚 Study Materials – Access and share college learning resources.
